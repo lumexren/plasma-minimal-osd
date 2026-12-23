@@ -37,7 +37,7 @@ jobs:
           git config user.email "${EMAIL:-lumexren@users.noreply.github.com}"
           git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
 
-          TAG="v${VERSION}"
+          TAG="${VERSION}"
           if git rev-parse "$TAG" >/dev/null 2>&1; then
             echo "Tag $TAG already exists, skipping."
           else
@@ -57,7 +57,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          RELEASE_FILENAME="${{ github.event.repository.name }}-v${VERSION}.tar.gz"
+          RELEASE_FILENAME="${{ github.event.repository.name }}-${VERSION}.tar.gz"
           tar --exclude-vcs \
               --exclude="*.pkg.tar*" \
               --exclude="pkg" \
@@ -89,8 +89,8 @@ jobs:
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ needs.build.outputs.version }}
-          name: v${{ needs.build.outputs.version }}
+          tag_name: ${{ needs.build.outputs.version }}
+          name: ${{ needs.build.outputs.version }}
           body_path: release_notes.md
           prerelease: false
           files: |

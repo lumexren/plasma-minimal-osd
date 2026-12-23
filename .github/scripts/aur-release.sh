@@ -10,11 +10,13 @@ set -euo pipefail
 
 pacman -Sy --noconfirm sudo git openssh pacman-contrib
 
-mkdir -p /root/.ssh
-chmod 700 /root/.ssh
-echo "$AUR_SSH_KEY" > /root/.ssh/id_ed25519
-chmod 600 /root/.ssh/id_ed25519
-ssh-keyscan aur.archlinux.org >> /root/.ssh/known_hosts
+SSH_DIR="${HOME}/.ssh"
+mkdir -p "${SSH_DIR}"
+chmod 700 "${SSH_DIR}"
+printf '%s\n' "$AUR_SSH_KEY" > "${SSH_DIR}/id_ed25519"
+chmod 600 "${SSH_DIR}/id_ed25519"
+ssh-keyscan aur.archlinux.org >> "${SSH_DIR}/known_hosts"
+export GIT_SSH_COMMAND="ssh -i ${SSH_DIR}/id_ed25519 -o UserKnownHostsFile=${SSH_DIR}/known_hosts"
 
 git config --global user.name "lumexren"
 git config --global user.email "$EMAIL"
