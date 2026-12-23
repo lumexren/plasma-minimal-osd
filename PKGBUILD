@@ -43,7 +43,7 @@ package() {
     install -Dm755 libplasmashell_osd.so "${qml_dest}/libplasmashell_osd.so"
 
     install -Dm644 /dev/stdin "${pkgdir}/usr/lib/environment.d/10-plasma-minimal-osd.conf" << 'ENVEOF'
-QML2_IMPORT_PATH=/usr/lib/plasma-minimal-osd/qt6/qml:${QML2_IMPORT_PATH}
+QML2_IMPORT_PATH=/usr/lib/plasma-minimal-osd/qt6/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}
 ENVEOF
 
     install -Dm755 /dev/stdin "${pkgdir}/etc/profile.d/plasma-minimal-osd.sh" << 'SHREOF'

@@ -40,7 +40,9 @@ fi
 
 cp PKGBUILD aur-repo/PKGBUILD
 for f in *.install; do
-  [ -f "$f" ] && cp "$f" aur-repo/
+  if [ -f "$f" ]; then
+    cp "$f" aur-repo/
+  fi
 done
 if [[ -f .gitignore ]]; then
   cp .gitignore aur-repo/.gitignore
@@ -62,7 +64,9 @@ sudo -u builder bash -c "makepkg --printsrcinfo > .SRCINFO"
 
 git add PKGBUILD .SRCINFO
 for f in *.install; do
-  [ -f "$f" ] && git add "$f"
+  if [ -f "$f" ]; then
+    git add "$f"
+  fi
 done
 if [[ -f .gitignore ]]; then
   git add .gitignore
