@@ -61,7 +61,9 @@ jobs:
           tar --exclude-vcs \
               --exclude="*.pkg.tar*" \
               --exclude="pkg" \
-              -czvf "$RELEASE_FILENAME" .
+              --exclude="release_notes.md" \
+              -czvf "/tmp/$RELEASE_FILENAME" .
+          mv "/tmp/$RELEASE_FILENAME" "$RELEASE_FILENAME"
           echo "release_filename=$RELEASE_FILENAME" >> "$GITHUB_OUTPUT"
 
       - name: Upload Artifacts
