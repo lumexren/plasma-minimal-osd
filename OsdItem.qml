@@ -22,13 +22,16 @@ Item {
     property bool showingProgress: false
 
     function formatPercent(number) {
-        return i18nc("Percentage value", "%1%", number);
+        if (typeof i18nc === "function") {
+            return i18nc("Percentage value", "%1%", number);
+        }
+        return number + "%";
     }
 
-    readonly property bool isDark: Kirigami.Theme.textColor.r > 0.5
+    readonly property bool isDark: (Kirigami.Theme.textColor.r * 0.299 + Kirigami.Theme.textColor.g * 0.587 + Kirigami.Theme.textColor.b * 0.114) > 0.5
     readonly property real numericValue: {
         const val = Number(root.osdValue);
-        return isNaN(val) ? 0 : val;
+        return Number.isFinite(val) ? Math.max(0, val) : 0;
     }
     readonly property real currentRatio: {
         if (!root.osdMaxValue || root.osdMaxValue <= 0) return 0;
@@ -58,13 +61,15 @@ Item {
     }
 
     implicitWidth: {
+        const maxW = Screen.desktopAvailableWidth > 0 ? Screen.desktopAvailableWidth / 2 : 600;
         if (root.showingProgress) {
             if (root.hasSubtitle) {
-                return Math.max(320, Math.min(Screen.desktopAvailableWidth / 2, Math.ceil(subtitleMetrics.advanceWidth + 110)));
+                const chromeW = 24 + Kirigami.Units.largeSpacing * 3 + Math.ceil(valueMetrics.advanceWidth);
+                return Math.max(320, Math.min(maxW, Math.ceil(subtitleMetrics.advanceWidth + chromeW)));
             }
             return 300;
         }
-        const iconW = (root.icon && root.icon !== "") ? 22 : 0;
+        const iconW = textIcon.visible ? 22 : 0;
         const spacingW = iconW > 0 ? Kirigami.Units.largeSpacing : 0;
         return Math.ceil(iconW + spacingW + textLabel.implicitWidth + (Kirigami.Units.largeSpacing * 2));
     }
@@ -81,7 +86,7 @@ Item {
         font.family: Kirigami.Theme.defaultFont.family
         font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
         font.weight: Font.DemiBold
-        text: root.formatPercent(root.osdMaxValue > 100 ? 150 : 100)
+        text: root.formatPercent(Math.max(100, root.osdMaxValue))
     }
 
     TextMetrics {
@@ -124,6 +129,7 @@ Item {
                     Layout.fillWidth: true
                     visible: root.hasSubtitle
                     text: root.osdAdditionalText || ""
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.family: Kirigami.Theme.defaultFont.family
                     font.pixelSize: Kirigami.Theme.smallFont.pixelSize
@@ -175,9 +181,11 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         verticalAlignment: Text.AlignVCenter
                         text: root.formatPercent(Math.round(root.numericValue))
+                        textFormat: Text.PlainText
                         font.family: Kirigami.Theme.defaultFont.family
                         font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
                         font.weight: Font.DemiBold
+                        font.features: Object.assign({}, Kirigami.Theme.defaultFont.features, { "tnum": 1 })
                         color: Kirigami.Theme.textColor
                     }
                 }
@@ -190,6 +198,7 @@ Item {
             spacing: Kirigami.Units.largeSpacing
 
             Kirigami.Icon {
+                id: textIcon
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 22
                 Layout.alignment: Qt.AlignVCenter
@@ -202,7 +211,8 @@ Item {
                 id: textLabel
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                text: (root.osdValue ?? root.osdAdditionalText) ?? ""
+                text: (root.osdValue !== undefined && root.osdValue !== null && String(root.osdValue) !== "") ? String(root.osdValue) : root.osdAdditionalText
+                textFormat: Text.PlainText
                 font.family: Kirigami.Theme.defaultFont.family
                 font.pixelSize: Kirigami.Theme.defaultFont.pixelSize
                 font.weight: Font.DemiBold

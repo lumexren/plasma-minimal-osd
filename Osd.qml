@@ -7,7 +7,6 @@
 */
 
 import QtQuick
-import org.kde.kirigami as Kirigami
 
 import org.kde.plasma.workspace.osd
 
@@ -24,28 +23,25 @@ OsdWindow {
     property alias icon: osd.icon
     property alias showingProgress: osd.showingProgress
 
-    width: Math.min(Screen.desktopAvailableWidth / 2, mainItem.implicitWidth) + leftPadding + rightPadding
-    height: mainItem.implicitHeight + topPadding + bottomPadding
+    readonly property real maxContentWidth: Screen.desktopAvailableWidth > 0 ? Screen.desktopAvailableWidth / 2 : 600
+
+    width: Math.min(window.maxContentWidth, window.mainItem.implicitWidth) + window.leftPadding + window.rightPadding
+    height: window.mainItem.implicitHeight + window.topPadding + window.bottomPadding
     bottomMargin: 70
 
-    onVisibleChanged: {
-        if (visible) {
-            updateWaylandPosition();
-        }
-    }
     onOsdValueChanged: {
-        if (visible) {
-            updateWaylandPosition();
+        if (window.visible) {
+            window.updateWaylandPosition();
         }
     }
     onOsdAdditionalTextChanged: {
-        if (visible) {
-            updateWaylandPosition();
+        if (window.visible) {
+            window.updateWaylandPosition();
         }
     }
     onShowingProgressChanged: {
-        if (visible) {
-            updateWaylandPosition();
+        if (window.visible) {
+            window.updateWaylandPosition();
         }
     }
 
