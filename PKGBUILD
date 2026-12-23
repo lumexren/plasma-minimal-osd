@@ -1,7 +1,7 @@
 # Maintainer: lumexren <lumexren@gmail.com>
 
 pkgname=plasma-minimal-osd
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="A clean, minimal, and bottom-aligned OSD replacement for KDE Plasma 6"
 arch=('x86_64' 'aarch64')
