@@ -8,8 +8,13 @@
 #pragma once
 
 #include <plasmaquick/plasmawindow.h>
-#include <QShowEvent>
-#include <QResizeEvent>
+#include <QPoint>
+#include <QPointer>
+
+class QHideEvent;
+class QResizeEvent;
+class QScreen;
+class QShowEvent;
 
 class OsdWindow : public PlasmaQuick::PlasmaWindow
 {
@@ -33,10 +38,17 @@ Q_SIGNALS:
 
 protected:
     void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
 
 private:
+    QScreen *resolveActiveScreen() const;
+    void applyPosition(bool force = false);
+
     int m_targetY = -1;
     int m_bottomMargin = 70;
-    void applyPosition();
+    bool m_applyingPosition = false;
+    QPointer<QScreen> m_lastAppliedScreen;
+    QPoint m_lastAppliedPosition;
+    bool m_hasAppliedPosition = false;
 };

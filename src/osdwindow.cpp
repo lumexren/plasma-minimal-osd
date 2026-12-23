@@ -7,22 +7,26 @@
 
 #include "osdwindow.h"
 
+#include <algorithm>
 #include <plasmaquick/plasmashellwaylandintegration.h>
-#include <QScreen>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QGuiApplication>
-#include <QDBusInterface>
-#include <QDBusReply>
+#include <QHideEvent>
+#include <QResizeEvent>
+#include <QScopedValueRollback>
+#include <QScreen>
+#include <QShowEvent>
 
 OsdWindow::OsdWindow()
 {
-    PlasmaShellWaylandIntegration::get(this)->setRole(QtWayland::org_kde_plasma_surface::role_onscreendisplay);
-    PlasmaShellWaylandIntegration::get(this)->setTakesFocus(false);
+    auto *waylandIntegration = PlasmaShellWaylandIntegration::get(this);
+    waylandIntegration->setRole(QtWayland::org_kde_plasma_surface::role_onscreendisplay);
+    waylandIntegration->setTakesFocus(false);
 
     setFlag(Qt::WindowDoesNotAcceptFocus, true);
     setFlag(Qt::WindowTransparentForInput, true);
 
-    connect(this, &QWindow::widthChanged, this, &OsdWindow::updateWaylandPosition);
-    connect(this, &QWindow::heightChanged, this, &OsdWindow::updateWaylandPosition);
     connect(this, &QWindow::screenChanged, this, &OsdWindow::updateWaylandPosition);
 }
 
@@ -31,7 +35,9 @@ void OsdWindow::setTargetY(int y)
     if (m_targetY != y) {
         m_targetY = y;
         Q_EMIT targetYChanged();
-        applyPosition();
+        if (isVisible()) {
+            applyPosition();
+        }
     }
 }
 
@@ -40,37 +46,50 @@ void OsdWindow::setBottomMargin(int margin)
     if (m_bottomMargin != margin) {
         m_bottomMargin = margin;
         Q_EMIT bottomMarginChanged();
-        applyPosition();
+        if (isVisible()) {
+            applyPosition();
+        }
     }
 }
 
-void OsdWindow::applyPosition()
+QScreen *OsdWindow::resolveActiveScreen() const
 {
-    QScreen *targetScreen = nullptr;
-
-    QDBusInterface kwinIface(QStringLiteral("org.kde.KWin"),
-                             QStringLiteral("/KWin"),
-                             QStringLiteral("org.kde.KWin"),
-                             QDBusConnection::sessionBus());
-    if (kwinIface.isValid()) {
-        QDBusReply<QString> reply = kwinIface.call(QStringLiteral("activeOutputName"));
-        if (reply.isValid() && !reply.value().isEmpty()) {
-            const QString activeName = reply.value();
-            for (QScreen *s : QGuiApplication::screens()) {
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.kde.KWin"),
+        QStringLiteral("/KWin"),
+        QStringLiteral("org.kde.KWin"),
+        QStringLiteral("activeOutputName"));
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(msg, QDBus::Block, 150);
+    if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+        const QString activeName = reply.arguments().constFirst().toString();
+        if (!activeName.isEmpty()) {
+            const auto screens = QGuiApplication::screens();
+            for (QScreen *s : screens) {
                 if (s->name() == activeName) {
-                    targetScreen = s;
-                    break;
+                    return s;
                 }
             }
         }
     }
 
-    if (!targetScreen) {
-        targetScreen = screen();
+    if (QScreen *current = screen()) {
+        return current;
     }
-    if (!targetScreen) {
-        targetScreen = QGuiApplication::primaryScreen();
+    return QGuiApplication::primaryScreen();
+}
+
+void OsdWindow::applyPosition(bool force)
+{
+    if (m_applyingPosition) {
+        return;
     }
+    if (!force && !isVisible()) {
+        return;
+    }
+
+    QScopedValueRollback<bool> guard(m_applyingPosition, true);
+
+    QScreen *targetScreen = resolveActiveScreen();
     if (!targetScreen) {
         return;
     }
@@ -79,17 +98,26 @@ void OsdWindow::applyPosition()
         setScreen(targetScreen);
     }
 
-    QRect sGeom = targetScreen->geometry();
-    int posX = sGeom.x() + (sGeom.width() - width()) / 2;
-    int posY;
-    if (m_targetY >= 0) {
-        posY = sGeom.y() + m_targetY;
-    } else {
-        posY = sGeom.y() + sGeom.height() - height() - m_bottomMargin;
+    const QRect sGeom = targetScreen->geometry();
+    const int maxX = sGeom.x() + std::max(0, sGeom.width() - width());
+    const int maxY = sGeom.y() + std::max(0, sGeom.height() - height());
+    const int rawX = sGeom.x() + (sGeom.width() - width()) / 2;
+    const int rawY = (m_targetY >= 0)
+        ? (sGeom.y() + m_targetY)
+        : (sGeom.y() + sGeom.height() - height() - m_bottomMargin);
+    const QPoint pos(std::clamp(rawX, sGeom.x(), maxX),
+                     std::clamp(rawY, sGeom.y(), maxY));
+
+    if (!force && m_hasAppliedPosition && m_lastAppliedScreen == targetScreen && m_lastAppliedPosition == pos) {
+        return;
     }
 
-    setPosition(QPoint(posX, posY));
-    PlasmaShellWaylandIntegration::get(this)->setPosition(QPoint(posX, posY));
+    m_lastAppliedScreen = targetScreen;
+    m_lastAppliedPosition = pos;
+    m_hasAppliedPosition = true;
+
+    setPosition(pos);
+    PlasmaShellWaylandIntegration::get(this)->setPosition(pos);
 }
 
 void OsdWindow::updateWaylandPosition()
@@ -100,7 +128,13 @@ void OsdWindow::updateWaylandPosition()
 void OsdWindow::showEvent(QShowEvent *event)
 {
     PlasmaQuick::PlasmaWindow::showEvent(event);
-    applyPosition();
+    applyPosition(true);
+}
+
+void OsdWindow::hideEvent(QHideEvent *event)
+{
+    PlasmaQuick::PlasmaWindow::hideEvent(event);
+    m_hasAppliedPosition = false;
 }
 
 void OsdWindow::resizeEvent(QResizeEvent *event)

@@ -14,5 +14,10 @@ Module {
         prototype: "PlasmaQuick::PlasmaWindow"
         exports: ["org.kde.plasma.workspace.osd/OsdWindow 254.0"]
         exportMetaObjectRevisions: [65024]
+        Property { name: "targetY"; type: "int"; read: "targetY"; write: "setTargetY"; notify: "targetYChanged" }
+        Property { name: "bottomMargin"; type: "int"; read: "bottomMargin"; write: "setBottomMargin"; notify: "bottomMarginChanged" }
+        Signal { name: "targetYChanged" }
+        Signal { name: "bottomMarginChanged" }
+        Method { name: "updateWaylandPosition" }
     }
 }
